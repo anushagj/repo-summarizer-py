@@ -39,7 +39,7 @@ class ColoredFormatter(logging.Formatter):
 
 
 class Logger:
-    def __init__(self, level: str = "info"):
+    def __init__(self, level: str = "debug"):
         self.logger = logging.getLogger("repo-summarizer")
         self.logger.setLevel(self._get_log_level(level))
         

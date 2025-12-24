@@ -10,9 +10,9 @@ from typing import Optional
 import click
 
 from .file_processor import FileProcessor
-from .summarizer import FileSummarizer
+from .summarizer import DirectorySummarizer, FileSummarizer
 from .logger import Logger
-from .types import SummarizerOptions, ProcessorOptions, SummaryResult
+from .types import DirectorySummary, SummarizerOptions, ProcessorOptions, SummaryResult
 
 
 @click.command()
@@ -42,15 +42,16 @@ async def _main(directory: str, output: Optional[str], api_key: Optional[str], l
             api_key=final_api_key,
             model=model
         )
-        summarizer = FileSummarizer(summarizer_options, logger)
+        file_summarizer = FileSummarizer(summarizer_options, logger)
+        dir_summarizer = DirectorySummarizer(summarizer_options, logger)
 
         # Test OpenAI connection
-        connection_test = await summarizer.test_connection()
+        connection_test = await file_summarizer.test_connection()
         if not connection_test:
             logger.error('Failed to connect to OpenAI API')
             sys.exit(1)
 
-        processor = FileProcessor(summarizer, logger)
+        processor = FileProcessor(file_summarizer, dir_summarizer, logger)
 
         start_time = time.time()
 
@@ -58,16 +59,31 @@ async def _main(directory: str, output: Optional[str], api_key: Optional[str], l
             directory=directory,
             log_level=log_level
         )
-        summaries = await processor.process_directory(processor_options)
+        summary = await processor.traverse_directories(processor_options)
 
         end_time = time.time()
         processing_time = int((end_time - start_time) * 1000)  # Convert to milliseconds
 
+        def get_total_files(summary: DirectorySummary):
+            def update_count(summary: DirectorySummary):
+                count = len(summary.file_summaries)
+                for d in summary.dir_summaries:
+                    count += update_count(d)
+                return count
+            return update_count(summary)
+        
+        def get_total_dirs(summary: DirectorySummary):
+            def update_count(summary: DirectorySummary):
+                count = len(summary.dir_summaries)
+                for d in summary.dir_summaries:
+                    count += update_count(d)
+                return count
+            return update_count(summary)
+
         result = SummaryResult(
-            total_files=len(summaries),
-            processed_files=len(summaries),
-            skipped_files=0,
-            summaries=summaries,
+            total_files=get_total_files(summary),
+            total_dirs=get_total_dirs(summary),
+            summaries=summary,
             processing_time=processing_time
         )
 
@@ -90,7 +106,7 @@ async def _main(directory: str, output: Optional[str], api_key: Optional[str], l
         else:
             print(output_json)
 
-        logger.info(f"Processing completed. Processed {result.processed_files} files in {result.processing_time}ms")
+        logger.info(f"Processing completed. Processed {result.total_files} total files in {result.total_dirs} directories in {result.processing_time}ms")
 
     except Exception as error:
         logger.error('Application error', error)

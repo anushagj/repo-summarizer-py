@@ -10,6 +10,14 @@ class FileSummary:
     file_size: int
     processed_at: str
 
+@dataclass
+class DirectorySummary:
+    dir_path: Optional[str] = ""
+    dir_name: Optional[str] = ""
+    summary: Optional[str] = ""
+    processed_at: Optional[str] = ""
+    file_summaries: Optional[List[FileSummary]] = None
+    dir_summaries: Optional[List[DirectorySummary]] = None
 
 @dataclass
 class SummarizerOptions:
@@ -29,7 +37,6 @@ class ProcessorOptions:
 @dataclass
 class SummaryResult:
     total_files: int
-    processed_files: int
-    skipped_files: int
-    summaries: List[FileSummary]
+    total_dirs: int
+    summaries: DirectorySummary
     processing_time: int
